@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Okey Skor">
+<meta name="apple-mobile-web-app-title" content="YazBoz-Kiçiköy">
 <meta name="theme-color" content="#0b4a3a">
-<title>Okey ve 101 skor</title>
+<title>YazBoz-Kiçiköy</title>
 <meta name="description" content="Okey, 101 Okey ve Perişan okey oyunları için skor tutma uygulaması. Oyuncu adlarını girip her elin sonucunu seçince puanlar otomatik hesaplanır, toplamlar ve sıralama anlık gösterilir. Masa yeşili zemin üzerinde krem okey taşı görünümlü kartlar. Skor tablosu, puan hesaplayıcı, okey defteri.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -83,7 +83,7 @@ footer{padding:24px 16px calc(env(safe-area-inset-bottom) + 24px)}
 <header><div class="wrap">
   <div style="flex-basis:100%;font-size:13px;opacity:.8">m.dever@copyright</div>
   <div class="tiles" aria-hidden="true"><span class="tile" style="color:var(--red)">1</span><span class="tile" style="color:var(--blue)">0</span><span class="tile" style="color:#1b1f1d">1</span></div>
-  <h1 id="title">Okey skor</h1>
+  <h1 id="title">YazBoz-Kiçiköy</h1>
   <button id="histBtn">Geçmiş oyunlar</button>
   <button id="newBtn" class="hide">Yeni oyun</button>
 </div></header>
@@ -134,7 +134,7 @@ function paintLive(){
   if(S.screen==='game'){
     b.innerHTML=syncErr?`<span class="dot off"></span><span>${esc(syncErr)}</span>`:`<span class="dot"></span><span class="grow">Skor canlı paylaşılıyor. Bu linki açan herkes skoru görür.</span><button class="ghost" id="shareBtn">Linki paylaş</button>`;
     if($('shareBtn'))$('shareBtn').onclick=async()=>{const u=shareUrl();
-      try{if(navigator.share){await navigator.share({title:'Okey skor',url:u});return}}catch(e){if(e.name==='AbortError')return}
+      try{if(navigator.share){await navigator.share({title:'YazBoz-Kiçiköy',url:u});return}}catch(e){if(e.name==='AbortError')return}
       try{await navigator.clipboard.writeText(u);note('Link kopyalandı. WhatsApp vb. ile oyunculara gönderebilirsin:\n'+u)}catch(e){note('Bu linki oyunculara gönder:\n'+u)}};
     return}
   b.innerHTML='';
@@ -236,7 +236,7 @@ function newDraft(){
 
 /* ---------- Kurulum ---------- */
 function renderSetup(){
-  $('title').textContent='Okey skor';$('newBtn').classList.add('hide');
+  $('title').textContent='YazBoz-Kiçiköy';$('newBtn').classList.add('hide');
   const c=S.cfg;
   $('app').innerHTML=`<div class="wrap">
   ${shared&&shared.playing?`<div class="live"><span class="dot"></span><span class="grow">Masada canlı bir oyun var.</span><button class="ghost" id="watchBtn">İzle</button></div>`:''}
@@ -426,7 +426,7 @@ function ask(m,yes){
   $('dlgYes').focus();
 }
 function renderWait(){
-  $('newBtn').classList.add('hide');$('title').textContent='Okey skor';
+  $('newBtn').classList.add('hide');$('title').textContent='YazBoz-Kiçiköy';
   $('app').innerHTML=`<div class="wrap"><div class="live" id="live"></div><div class="card"><p style="margin-top:0">Skoru tutan kişinin oyunu başlatması bekleniyor. Oyun başlayınca skor burada kendiliğinden görünecek.</p><button class="ghost" id="ownBtn">Kendi oyunumu başlat</button></div></div>`;
   paintLive();$('ownBtn').onclick=()=>{location.hash='';location.reload()};
 }
