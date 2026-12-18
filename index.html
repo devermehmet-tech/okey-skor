@@ -84,6 +84,7 @@ footer{padding:24px 16px calc(env(safe-area-inset-bottom) + 24px)}
   <div style="flex-basis:100%;font-size:13px;opacity:.8">m.dever@copyright</div>
   <div class="tiles" aria-hidden="true"><span class="tile" style="color:var(--red)">1</span><span class="tile" style="color:var(--blue)">0</span><span class="tile" style="color:#1b1f1d">1</span></div>
   <h1 id="title">Okey skor</h1>
+  <button id="histBtn">Geçmiş oyunlar</button>
   <button id="newBtn" class="hide">Yeni oyun</button>
 </div></header>
 <main id="app"></main>
@@ -100,7 +101,7 @@ const BITIS=[['normal','Normal'],['cift','Çiftten'],['okey','Okey ile']];
 const RENK=[['kirmizi','Kırmızı','#d22b2b'],['siyah','Siyah','#1b1f1d'],['sari','Sarı','#e0a400'],['mavi','Mavi','#1f5fc4']];
 const fixCfg=c=>{c=c||{};for(const k in DEF)c[k]=Object.assign({},DEF[k],c[k]);return c};
 let S=null;
-const fresh=()=>({screen:'setup',type:'101',names:['','','',''],count:4,teams:false,cfg:JSON.parse(JSON.stringify(DEF)),hands:[],draft:null});
+const fresh=()=>({screen:'setup',type:'101',names:['','','',''],count:4,teams:false,cfg:JSON.parse(JSON.stringify(DEF)),hands:[],draft:null,history:[]});
 function load(){try{const t=localStorage.getItem(KEY);if(t)return JSON.parse(t)}catch(e){}return null}
 const NTFY='https://ntfy.sh/';
 let myCode='';try{myCode=localStorage.getItem(KEY+'-code')||''}catch(e){}
@@ -112,15 +113,16 @@ const shareUrl=()=>location.href.split('#')[0]+'#masa-'+myCode;
 const setKeeper=()=>{};
 const pub=()=>({type:S.type,count:S.count,teams:S.teams,names:S.names.slice(0,S.count),
   cfg:{okey:{start:S.cfg.okey.start},k101:{eller:S.cfg.k101.eller},perisan:{eller:S.cfg.perisan.eller}},
-  hands:S.hands.map(h=>({d:delta(h)})),playing:S.screen==='game',at:Date.now()});
+  hands:S.hands.map(h=>({d:delta(h)})),playing:S.screen==='game',ended:!!S.ended,at:Date.now()});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(keeper&&S.screen==='game')push()}
-async function push(){
-  if(writing){pending=true;return}
+async function push(body){
+  body=body||JSON.stringify(pub());
+  if(writing){pending=body;return}
   writing=true;
-  try{const r=await fetch(NTFY+topic(),{method:'POST',body:JSON.stringify(pub())});if(!r.ok)throw r.status;syncErr='';sentAt=Date.now()}
+  try{const r=await fetch(NTFY+topic(),{method:'POST',body});if(!r.ok)throw r.status;syncErr='';sentAt=Date.now()}
   catch(e){syncErr='Skor paylaşılamadı, internet bağlantını kontrol et. Bir sonraki elde tekrar denenecek.';console.log(e)}
   writing=false;paintLive();
-  if(pending){pending=false;push()}
+  if(pending){const b=pending;pending=false;push(b)}
 }
 const following=()=>!keeper&&shared&&shared.playing;
 const hm=t=>{t=new Date(t);return String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')};
@@ -135,7 +137,7 @@ function paintLive(){
     return}
   b.innerHTML='';
 }
-const fromShared=d=>({type:d.type,count:d.count,teams:!!d.teams,names:[...d.names],cfg:fixCfg(JSON.parse(JSON.stringify(d.cfg||{}))),hands:(d.hands||[]).map(h=>({d:[...h.d]}))});
+const fromShared=d=>({ended:!!d.ended,type:d.type,count:d.count,teams:!!d.teams,names:[...d.names],cfg:fixCfg(JSON.parse(JSON.stringify(d.cfg||{}))),hands:(d.hands||[]).map(h=>({d:[...h.d]}))});
 function take(msg){
   try{const d=JSON.parse(msg);if(!d||!d.names||(shared&&d.at<shared.at))return;shared=d}catch(e){return}
   if(shared.playing){Object.assign(S,fromShared(shared),{screen:'game'})}
@@ -152,6 +154,40 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const players=()=>S.names.slice(0,S.count).map((n,i)=>n.trim()||('Oyuncu '+(i+1)));
 const sgn=n=>n>0?'+'+n:''+n;
+const TNAME={okey:'Okey','101':'101 Okey',perisan:'Perişan okey'};
+function ranking(){
+  const P=players(),T=totals();
+  let units=P.map((name,i)=>({name,score:T[i],idx:[i]}));
+  if(S.teams){units=[{name:P[0]+' & '+P[2],score:T[0]+T[2],idx:[0,2]},{name:P[1]+' & '+P[3],score:T[1]+T[3],idx:[1,3]}]}
+  const order=[...units].sort((a,b)=>S.type==='okey'?b.score-a.score:a.score-b.score);
+  return {units,order};
+}
+function finishGame(){
+  ask('Oyun bitirilsin mi? Sonuç tarihiyle birlikte geçmiş oyunlara kaydedilir.',()=>{
+    const {order}=ranking();
+    S.history.unshift({at:Date.now(),type:S.type,teams:!!S.teams,hands:S.hands.length,rows:order.map(u=>({name:u.name,score:u.score}))});
+    S.ended=true;save();
+    S.hands=[];S.draft=null;S.ended=false;S.screen='history';save();render();try{scrollTo(0,0)}catch(e){}
+  });
+}
+const fmtDate=t=>new Date(t).toLocaleString('tr-TR',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+function renderHistory(){
+  $('newBtn').classList.add('hide');$('title').textContent='Geçmiş oyunlar';$('app').oninput=null;
+  const H=S.history;
+  $('app').innerHTML=`<div class="wrap">
+    <div class="row" style="margin:16px 0">${S.hands.length?'<button class="pri grow" id="resumeBtn">Oyuna dön</button>':''}<button class="${S.hands.length?'ghost':'pri'} grow" id="backBtn">Yeni oyun başlat</button></div>
+    ${H.length?H.map((g,k)=>`<div class="card">
+      <div class="row"><b class="grow">${esc(TNAME[g.type]||g.type)}${g.teams?' (eşli)':''}</b><span class="mute">${esc(fmtDate(g.at))}</span></div>
+      <div class="mute" style="margin:2px 0 8px">${g.hands} el oynandı</div>
+      <table><tbody>${g.rows.map((r,i)=>`<tr><td>${i+1}. ${esc(r.name)}${i===0?' 🏆':''}</td><td><b>${r.score}</b></td></tr>`).join('')}</tbody></table>
+      <div style="text-align:right;margin-top:8px"><button class="ghost" data-hdel="${k}" style="min-height:36px">Sil</button></div>
+    </div>`).join(''):'<div class="card mute">Henüz bitirilmiş bir oyun yok. Bir oyunu "Oyunu bitir" ile bitirdiğinde burada tarihiyle görünür.</div>'}
+  </div>`;
+  $('backBtn').onclick=()=>{S.screen='setup';save();render()};
+  if($('resumeBtn'))$('resumeBtn').onclick=()=>{S.screen='game';save();render()};
+  $('backBtn').onclick=()=>{const go=()=>{S.hands=[];S.draft=null;S.screen='setup';save();render()};S.hands.length?ask('Devam eden oyun silinip yeni oyun başlatılsın mı?',go):go()};
+  document.querySelectorAll('[data-hdel]').forEach(b=>b.onclick=()=>ask('Bu oyun geçmişten silinsin mi?',()=>{S.history.splice(+b.dataset.hdel,1);save();render()}));
+}
 /* ---------- Hesaplama ---------- */
 function okeyDelta(h){ // returns per-player change
   const c=S.cfg.okey,n=S.count,d=Array(n).fill(0);
@@ -249,13 +285,11 @@ function renderGame(){
   $('title').textContent=S.type==='okey'?'Okey':S.type==='perisan'?'Perişan okey':'101 Okey';
   const P=players(),T=totals(),n=S.count,ro=following();
   if(!S.draft)S.draft=newDraft();
-  // ranking
-  let units=P.map((name,i)=>({name,score:T[i],idx:[i]}));
-  if(S.teams){units=[{name:P[0]+' & '+P[2],score:T[0]+T[2],idx:[0,2]},{name:P[1]+' & '+P[3],score:T[1]+T[3],idx:[1,3]}]}
-  const order=[...units].sort((a,b)=>S.type==='okey'?b.score-a.score:a.score-b.score);
+  const {units,order}=ranking();
   const rank=u=>order.indexOf(u)+1;
   const last=S.hands.length?delta(S.hands[S.hands.length-1]):null;
   let status='',over=false;
+  if(S.ended){status=`<b>Oyun bitti.</b> Kazanan: <b>${esc(order[0].name)}</b> (${order[0].score})`}else
   if(S.type==='okey'){
     const dead=units.filter(u=>u.score<=0);
     if(dead.length){over=true;status=`<b>Oyun bitti.</b> ${esc(dead.map(u=>u.name).join(', '))} 0'a düştü. Kazanan: <b>${esc(order[0].name)}</b>`}
@@ -282,7 +316,8 @@ function renderGame(){
     ${ro?'':`<h2>${S.hands.length+1}. el sonucu</h2>
     <div class="card" id="entry">${S.type==='okey'?okeyForm(P):S.type==='perisan'?perForm(P):k101Form(P)}</div>
     <div class="row"><button class="pri grow" id="addBtn" style="min-height:52px;font-size:18px">Eli kaydet</button>
-    ${S.hands.length?'<button class="ghost" id="undoBtn">Son eli geri al</button>':''}</div>`}
+    ${S.hands.length?'<button class="ghost" id="undoBtn">Son eli geri al</button>':''}</div>
+    <button class="ghost" id="finBtn" style="width:100%;margin-top:10px">Oyunu bitir</button>`}
     ${S.hands.length?`<h2>Eller</h2><div class="card scroll"><table><thead><tr><th>El</th>${P.map(p=>`<th>${esc(p)}</th>`).join('')}<th></th></tr></thead><tbody>
       ${S.hands.map((h,j)=>{const d=delta(h);return `<tr><td>${j+1}</td>${d.map(v=>`<td class="${v<0?'neg':v>0?'pos':''}">${sgn(v)}</td>`).join('')}<td class="x">${ro?'':`<button data-del="${j}" aria-label="${j+1}. eli sil">Sil</button>`}</td></tr>`}).join('')}
       </tbody><tfoot><tr><td>Toplam</td>${T.map(v=>`<td>${v}</td>`).join('')}<td></td></tr></tfoot></table></div>`:''}
@@ -290,7 +325,7 @@ function renderGame(){
   paintLive();$('newBtn').classList.toggle('hide',ro);
   if(ro)return;
   bindForm();
-  $('addBtn').onclick=addHand;
+  $('addBtn').onclick=addHand;$('finBtn').onclick=finishGame;
   if($('undoBtn'))$('undoBtn').onclick=()=>ask('Son el silinsin mi?',()=>{S.hands.pop();save();render()});
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const j=+b.dataset.del;ask(`${j+1}. el silinsin mi?`,()=>{S.hands.splice(j,1);save();render()})});
 }
@@ -388,11 +423,12 @@ function renderWait(){
   $('app').innerHTML=`<div class="wrap"><div class="live" id="live"></div><div class="card"><p style="margin-top:0">Skoru tutan kişinin oyunu başlatması bekleniyor. Oyun başlayınca skor burada kendiliğinden görünecek.</p><button class="ghost" id="ownBtn">Kendi oyunumu başlat</button></div></div>`;
   paintLive();$('ownBtn').onclick=()=>{location.hash='';location.reload()};
 }
-function render(){if(!keeper)return following()?renderGame():renderWait();S.screen==='game'?renderGame():renderSetup()}
+function render(){$('histBtn').classList.toggle('hide',!keeper);if(!keeper)return following()?renderGame():renderWait();S.screen==='history'?renderHistory():S.screen==='game'?renderGame():renderSetup()}
+$('histBtn').onclick=()=>{if(S.screen==='game'&&S.hands.length)return ask('Devam eden oyunu bırakıp geçmişe bakmak istiyor musun? Oyun silinmez, Yeni oyun başlat demediğin sürece kaldığın yerden devam edebilirsin.',()=>{S.screen='history';save();render()});S.screen='history';save();render()};
 $('newBtn').onclick=()=>ask('Yeni oyun başlatılsın mı? Oyuncular ve kurallar korunur, puanlar sıfırlanır.',()=>{S.hands=[];S.draft=null;S.screen='setup';save();render()});
 function start(data){
   S=(data&&data.screen)?data:(load()||fresh());
-  S.cfg=fixCfg(S.cfg);
+  S.cfg=fixCfg(S.cfg);S.history=S.history||[];S.ended=false;
   render();
   window.claude?.hot?.snapshot?.(()=>S);
   connect();
