@@ -103,12 +103,12 @@ const fixCfg=c=>{c=c||{};for(const k in DEF)c[k]=Object.assign({},DEF[k],c[k]);r
 let S=null;
 const fresh=()=>({screen:'setup',type:'101',names:['','','',''],count:4,teams:false,cfg:JSON.parse(JSON.stringify(DEF)),hands:[],draft:null,history:[]});
 function load(){try{const t=localStorage.getItem(KEY);if(t)return JSON.parse(t)}catch(e){}return null}
-const NTFY='https://ntfy.sh/';
+const DB='https://okey-skor-6ab86-default-rtdb.europe-west1.firebasedatabase.app';
 let myCode='';try{myCode=localStorage.getItem(KEY+'-code')||''}catch(e){}
 if(!myCode){myCode=Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join('');try{localStorage.setItem(KEY+'-code',myCode)}catch(e){}}
 const hashCode=(location.hash.match(/^#masa-([a-z0-9]{6,32})$/)||[])[1];
 let keeper=!hashCode||hashCode===myCode,ref=true,shared=null,writing=false,pending=false,syncErr='',sentAt=0;
-const topic=()=>'okeyskor-'+(keeper?myCode:hashCode);
+const topic=()=>DB+'/masalar/'+(keeper?myCode:hashCode)+'.json';
 const shareUrl=()=>location.href.split('#')[0]+'#masa-'+myCode;
 const setKeeper=()=>{};
 const pub=()=>({type:S.type,count:S.count,teams:S.teams,names:S.names.slice(0,S.count),
@@ -119,7 +119,7 @@ async function push(body){
   body=body||JSON.stringify(pub());
   if(writing){pending=body;return}
   writing=true;
-  try{const r=await fetch(NTFY+topic(),{method:'POST',body});if(!r.ok)throw r.status;syncErr='';sentAt=Date.now()}
+  try{const r=await fetch(topic(),{method:'PUT',body});if(!r.ok)throw r.status;syncErr='';sentAt=Date.now()}
   catch(e){syncErr='Skor paylaşılamadı, internet bağlantını kontrol et. Bir sonraki elde tekrar denenecek.';console.log(e)}
   writing=false;paintLive();
   if(pending){const b=pending;pending=false;push(b)}
@@ -145,9 +145,12 @@ function take(msg){
 }
 async function connect(){
   if(keeper){if(S.screen==='game')push();return}
-  try{const r=await fetch(NTFY+topic()+'/json?poll=1&since=latest');const t=(await r.text()).trim().split('\n').filter(Boolean).pop();if(t)take(JSON.parse(t).message)}catch(e){console.log(e)}
-  const es=new EventSource(NTFY+topic()+'/sse');
-  es.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.event==='message')take(m.message)}catch(x){}};
+  const get=async()=>{try{const r=await fetch(topic());const d=await r.json();if(d)take(JSON.stringify(d))}catch(e){console.log(e)}};
+  await get();
+  try{const es=new EventSource(topic());
+    es.addEventListener('put',e=>{try{const m=JSON.parse(e.data);if(m.path==='/'&&m.data)take(JSON.stringify(m.data));else get()}catch(x){}});
+    es.addEventListener('patch',()=>get());
+  }catch(e){setInterval(get,5000)}
   if(!shared)render();
 }
 const $=id=>document.getElementById(id);
