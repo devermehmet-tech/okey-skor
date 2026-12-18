@@ -113,13 +113,15 @@ const shareUrl=()=>location.href.split('#')[0]+'#masa-'+myCode;
 const setKeeper=()=>{};
 const pub=()=>({type:S.type,count:S.count,teams:S.teams,names:S.names.slice(0,S.count),
   cfg:{okey:{start:S.cfg.okey.start},k101:{eller:S.cfg.k101.eller},perisan:{eller:S.cfg.perisan.eller}},
-  hands:S.hands.map(h=>({d:delta(h)})),playing:S.screen==='game',ended:!!S.ended,at:Date.now()});
+  hands:S.hands.map(h=>({d:delta(h)})),playing:S.screen==='game',ended:!!S.ended,history:S.history||[],at:Date.now()});
+let lastBody=null;
+const pushHistory=()=>{if(!keeper)return;const b=lastBody?Object.assign(JSON.parse(lastBody),{history:S.history,at:Date.now()}):Object.assign(pub(),{playing:false});push(JSON.stringify(b))};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(keeper&&S.screen==='game')push()}
 async function push(body){
   body=body||JSON.stringify(pub());
   if(writing){pending=body;return}
   writing=true;
-  try{const r=await fetch(topic(),{method:'PUT',body});if(!r.ok)throw r.status;syncErr='';sentAt=Date.now()}
+  try{const r=await fetch(topic(),{method:'PUT',body});if(!r.ok)throw r.status;syncErr='';sentAt=Date.now();lastBody=body}
   catch(e){syncErr='Skor paylaşılamadı, internet bağlantını kontrol et. Bir sonraki elde tekrar denenecek.';console.log(e)}
   writing=false;paintLive();
   if(pending){const b=pending;pending=false;push(b)}
@@ -138,8 +140,10 @@ function paintLive(){
   b.innerHTML='';
 }
 const fromShared=d=>({ended:!!d.ended,type:d.type,count:d.count,teams:!!d.teams,names:[...d.names],cfg:fixCfg(JSON.parse(JSON.stringify(d.cfg||{}))),hands:(d.hands||[]).map(h=>({d:[...h.d]}))});
+let viewHist=false;
 function take(msg){
   try{const d=JSON.parse(msg);if(!d||!d.names||(shared&&d.at<shared.at))return;shared=d}catch(e){return}
+  S.history=Array.isArray(shared.history)?shared.history:[];
   if(shared.playing){Object.assign(S,fromShared(shared),{screen:'game'})}
   render();
 }
@@ -178,18 +182,18 @@ function renderHistory(){
   $('newBtn').classList.add('hide');$('title').textContent='Geçmiş oyunlar';$('app').oninput=null;
   const H=S.history;
   $('app').innerHTML=`<div class="wrap">
-    <div class="row" style="margin:16px 0">${S.hands.length?'<button class="pri grow" id="resumeBtn">Oyuna dön</button>':''}<button class="${S.hands.length?'ghost':'pri'} grow" id="backBtn">Yeni oyun başlat</button></div>
+    <div class="row" style="margin:16px 0">${!keeper?'<button class="pri grow" id="skorBtn">Skora dön</button>':S.hands.length?'<button class="pri grow" id="resumeBtn">Oyuna dön</button>':''}${keeper?`<button class="${S.hands.length?'ghost':'pri'} grow" id="backBtn">Yeni oyun başlat</button>`:''}</div>
     ${H.length?H.map((g,k)=>`<div class="card">
       <div class="row"><b class="grow">${esc(TNAME[g.type]||g.type)}${g.teams?' (eşli)':''}</b><span class="mute">${esc(fmtDate(g.at))}</span></div>
       <div class="mute" style="margin:2px 0 8px">${g.hands} el oynandı</div>
       <table><tbody>${g.rows.map((r,i)=>`<tr><td>${i+1}. ${esc(r.name)}${i===0?' 🏆':''}</td><td><b>${r.score}</b></td></tr>`).join('')}</tbody></table>
-      <div style="text-align:right;margin-top:8px"><button class="ghost" data-hdel="${k}" style="min-height:36px">Sil</button></div>
+      ${keeper?`<div style="text-align:right;margin-top:8px"><button class="ghost" data-hdel="${k}" style="min-height:36px">Sil</button></div>`:''}
     </div>`).join(''):'<div class="card mute">Henüz bitirilmiş bir oyun yok. Bir oyunu "Oyunu bitir" ile bitirdiğinde burada tarihiyle görünür.</div>'}
   </div>`;
-  $('backBtn').onclick=()=>{S.screen='setup';save();render()};
+  if(!keeper){$('skorBtn').onclick=()=>{viewHist=false;render()};return}
   if($('resumeBtn'))$('resumeBtn').onclick=()=>{S.screen='game';save();render()};
   $('backBtn').onclick=()=>{const go=()=>{S.hands=[];S.draft=null;S.screen='setup';save();render()};S.hands.length?ask('Devam eden oyun silinip yeni oyun başlatılsın mı?',go):go()};
-  document.querySelectorAll('[data-hdel]').forEach(b=>b.onclick=()=>ask('Bu oyun geçmişten silinsin mi?',()=>{S.history.splice(+b.dataset.hdel,1);save();render()}));
+  document.querySelectorAll('[data-hdel]').forEach(b=>b.onclick=()=>ask('Bu oyun geçmişten silinsin mi?',()=>{S.history.splice(+b.dataset.hdel,1);save();pushHistory();render()}));
 }
 /* ---------- Hesaplama ---------- */
 function okeyDelta(h){ // returns per-player change
@@ -426,8 +430,8 @@ function renderWait(){
   $('app').innerHTML=`<div class="wrap"><div class="live" id="live"></div><div class="card"><p style="margin-top:0">Skoru tutan kişinin oyunu başlatması bekleniyor. Oyun başlayınca skor burada kendiliğinden görünecek.</p><button class="ghost" id="ownBtn">Kendi oyunumu başlat</button></div></div>`;
   paintLive();$('ownBtn').onclick=()=>{location.hash='';location.reload()};
 }
-function render(){$('histBtn').classList.toggle('hide',!keeper);if(!keeper)return following()?renderGame():renderWait();S.screen==='history'?renderHistory():S.screen==='game'?renderGame():renderSetup()}
-$('histBtn').onclick=()=>{if(S.screen==='game'&&S.hands.length)return ask('Devam eden oyunu bırakıp geçmişe bakmak istiyor musun? Oyun silinmez, Yeni oyun başlat demediğin sürece kaldığın yerden devam edebilirsin.',()=>{S.screen='history';save();render()});S.screen='history';save();render()};
+function render(){if(!keeper)return viewHist?renderHistory():following()?renderGame():renderWait();S.screen==='history'?renderHistory():S.screen==='game'?renderGame():renderSetup()}
+$('histBtn').onclick=()=>{if(!keeper){viewHist=true;render();try{scrollTo(0,0)}catch(e){}return}if(S.screen==='game'&&S.hands.length)return ask('Devam eden oyunu bırakıp geçmişe bakmak istiyor musun? Oyun silinmez, Yeni oyun başlat demediğin sürece kaldığın yerden devam edebilirsin.',()=>{S.screen='history';save();render()});S.screen='history';save();render()};
 $('newBtn').onclick=()=>ask('Yeni oyun başlatılsın mı? Oyuncular ve kurallar korunur, puanlar sıfırlanır.',()=>{S.hands=[];S.draft=null;S.screen='setup';save();render()});
 function start(data){
   S=(data&&data.screen)?data:(load()||fresh());
