@@ -7,6 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="YazBoz-Kiçiköy">
 <meta name="theme-color" content="#0b4a3a">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="logo.png">
 <title>YazBoz-Kiçiköy</title>
 <meta name="description" content="Okey, 101 Okey ve Perişan okey oyunları için skor tutma uygulaması. Oyuncu adlarını girip her elin sonucunu seçince puanlar otomatik hesaplanır, toplamlar ve sıralama anlık gösterilir. Masa yeşili zemin üzerinde krem okey taşı görünümlü kartlar. Skor tablosu, puan hesaplayıcı, okey defteri.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,7 +25,7 @@ h1{font-size:clamp(24px,6vw,36px);line-height:1.1;margin:0;font-weight:800;flex:
 .hbtn{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}.hbtn button{white-space:nowrap}
 @media(max-width:520px){.hbtn{flex-basis:100%;margin-left:0}.hbtn button{flex:1}}
 h2{font-size:20px;margin:24px 0 10px}
-.tiles{display:flex;gap:4px}
+.logo{width:64px;height:64px;flex:none;border-radius:14px;display:block}
 .tile{width:26px;height:34px;border-radius:5px;background:#fffdf3;display:grid;place-items:center;font-weight:800;font-size:16px;box-shadow:0 2px 0 #c9bfa5}
 button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--line);color:var(--ink);font-weight:500}
 button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -85,7 +87,7 @@ footer{padding:24px 16px calc(env(safe-area-inset-bottom) + 24px)}
 <body>
 <header><div class="wrap">
   <div style="flex-basis:100%;font-size:13px;opacity:.8">m.dever@copyright</div>
-  <div class="tiles" aria-hidden="true"><span class="tile" style="color:var(--red)">1</span><span class="tile" style="color:var(--blue)">0</span><span class="tile" style="color:#1b1f1d">1</span></div>
+  <img class="logo" src="logo.png" alt="YazBoz Kiçiköy logosu" width="64" height="64">
   <h1 id="title">YazBoz-Kiçiköy</h1>
   <div class="hbtn"><button id="histBtn">Geçmiş oyunlar</button>
   <button id="newBtn" class="hide">Yeni oyun</button></div>
