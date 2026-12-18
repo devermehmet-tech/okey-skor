@@ -292,7 +292,7 @@ function renderSetup(){
 /* ---------- Oyun ---------- */
 function renderGame(){
   $('newBtn').classList.remove('hide');$('app').oninput=null;
-  $('title').textContent=S.type==='okey'?'Okey':S.type==='perisan'?'Perişan okey':'101 Okey';
+  $('title').textContent='YazBoz-Kiçiköy';
   const P=players(),T=totals(),n=S.count,ro=following();
   if(!S.draft)S.draft=newDraft();
   const {units,order}=ranking();
@@ -313,7 +313,7 @@ function renderGame(){
   $('app').innerHTML=`
   <div class="wrap"><div class="live" id="live"></div></div>
   <section class="board"><div class="wrap" style="display:block">
-    <div class="status">${status}</div>
+    <div class="status"><b>${esc(TNAME[S.type]||'')}</b> · ${status}</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(${S.teams?220:140}px,1fr));gap:10px">
     ${units.map((u,k)=>`<div class="ps ${COLORS[S.teams?k:u.idx[0]]} ${S.type==='okey'&&u.score<=0?'out':''}">
       ${S.hands.length?`<span class="rk">${rank(u)}.</span>`:''}
