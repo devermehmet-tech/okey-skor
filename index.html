@@ -78,6 +78,24 @@ td.x button{min-height:32px;padding:0 10px;font-size:13px}
 .win{background:var(--acc);color:#1b1f1d;border-radius:14px;padding:14px 16px;font-weight:700;margin:12px 0}
 .dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px;z-index:9}
 .dlg .card{max-width:380px;width:100%}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);background:#1b1f1d;color:#fff;padding:12px 18px;border-radius:12px;z-index:10;font-weight:500}
+.rep{position:fixed;left:-10000px;top:0;width:794px;padding:36px 40px 28px;background:#0b4a3a;color:#1b1f1d;font-family:Rubik,system-ui,sans-serif}
+.rep .rh{display:flex;gap:22px;align-items:center;color:#fff}.rep .rh img{width:120px;height:120px;border-radius:24px}
+.rep .rt{font-size:44px;font-weight:800;line-height:1.05}.rep .rs{margin-top:10px;font-size:17px;color:#e6f5dc;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.rep .pill{background:#ffcf33;color:#1b1f1d;border-radius:20px;padding:3px 12px;font-weight:700}
+.rep .rw{margin:26px 0 18px;border-radius:22px;padding:22px 26px;background:linear-gradient(135deg,#ffe27a,#f5b400);box-shadow:0 6px 0 #b98700;text-align:center}
+.rep .rwl{font-size:18px;font-weight:700;color:#7a5300}.rep .rwn{font-size:46px;font-weight:800;line-height:1.1;margin:4px 0}.rep .rws{font-size:22px;font-weight:700;color:#5a3d00}
+.rep .rc{background:#fffdf3;border-radius:20px;padding:18px 22px;margin-top:16px;box-shadow:0 5px 0 #c9bfa5}
+.rep .rct{font-size:20px;font-weight:800;color:#0b4a3a;margin-bottom:10px}
+.rep .rr{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #eee5cf}.rep .rr:first-of-type{border-top:0}
+.rep .md{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#1b1f1d;flex:none}
+.rep .rn{width:200px;font-size:19px;font-weight:700}.rep .rn em{font-style:normal;font-size:12px;background:#d22b2b;color:#fff;border-radius:10px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+.rep .rb{flex:1;height:16px;background:#efe8d6;border-radius:8px;overflow:hidden}.rep .rb i{display:block;height:100%;border-radius:8px}
+.rep .rv{width:80px;text-align:right;font-size:22px}
+.rep table{width:100%;border-collapse:collapse}.rep th,.rep td{padding:5px 6px;text-align:right;border-bottom:1px solid #eee5cf}
+.rep th:first-child,.rep td:first-child{text-align:left}.rep th{color:#5d655f;font-weight:500}
+.rep tfoot td{font-weight:800;border-bottom:0;font-size:1.1em}.rep .ng{color:#1d8a4e}.rep .ps{color:#d22b2b}
+.rep .rf{margin-top:20px;text-align:center;color:#cfe3d6;font-size:14px}
 .hide{display:none!important}
 .live{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--card);border-radius:14px;padding:10px 14px;margin:12px 0;font-size:15px}
 .dot{width:10px;height:10px;border-radius:50%;background:#2fbf71;flex:none}.dot.off{background:var(--mute)}
@@ -93,6 +111,7 @@ footer{padding:24px 16px calc(env(safe-area-inset-bottom) + 24px)}
   <button id="newBtn" class="hide">Yeni oyun</button></div>
 </div></header>
 <main id="app"></main>
+<div id="toast" class="toast hide"></div>
 <div id="dlg" class="dlg hide"><div class="card"><p id="dlgMsg" style="margin-top:0;white-space:pre-wrap;overflow-wrap:anywhere"></p><div class="row"><button class="ghost grow" id="dlgNo">Vazgeç</button><button class="pri grow" id="dlgYes">Evet</button></div></div></div>
 <footer class="wrap mute">Skoru tutan kişi elleri girer, "Linki paylaş" ile gönderilen linki açan herkes skoru canlı görür. Hesap gerekmez. iPhone'da Safari'de Paylaş → Ana Ekrana Ekle ile uygulama gibi açabilirsin.</footer>
 <script>
@@ -177,12 +196,58 @@ function ranking(){
 function finishGame(){
   ask('Oyun bitirilsin mi? Sonuç tarihiyle birlikte geçmiş oyunlara kaydedilir.',()=>{
     const {order}=ranking();
-    S.history.unshift({at:Date.now(),type:S.type,teams:!!S.teams,hands:S.hands.length,rows:order.map(u=>({name:u.name,score:u.score}))});
+    const rec={at:Date.now(),type:S.type,teams:!!S.teams,hands:S.hands.length,rows:order.map(u=>({name:u.name,score:u.score})),table:{names:players(),d:S.hands.map(h=>delta(h))}};
+    S.history.unshift(rec);
     S.ended=true;save();
     S.hands=[];S.draft=null;S.ended=false;S.screen='history';save();render();try{scrollTo(0,0)}catch(e){}
+    makeReport(rec);
   });
 }
 const fmtDate=t=>new Date(t).toLocaleString('tr-TR',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+/* ---------- PDF rapor ---------- */
+const loadJs=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
+async function makeReport(g){
+  if(!g)return;
+  const toast=$('toast');toast.textContent='PDF rapor hazırlanıyor…';toast.classList.remove('hide');
+  try{
+    if(!window.html2canvas)await loadJs('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    if(!window.jspdf)await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    const R=g.rows,max=Math.max(1,...R.map(r=>Math.abs(r.score))),lowWins=g.type!=='okey';
+    const medal=['#f5c400','#c9d1d6','#d68a4c','#7f8c86'];
+    const T=g.table&&g.table.d&&g.table.d.length?g.table:null;
+    const tot=T?T.names.map((_,i)=>T.d.reduce((a,r)=>a+(r[i]||0),0)):[];
+    const fs=T?(T.d.length>18?11:T.d.length>12?13:15):15;
+    const box=document.createElement('div');box.className='rep';
+    box.innerHTML=`
+    <div class="rh"><img src="logo.png" alt=""><div><div class="rt">Oyun raporu</div>
+      <div class="rs"><span class="pill">${esc(TNAME[g.type]||g.type)}${g.teams?' · eşli':''}</span>${esc(fmtDate(g.at))} · ${g.hands} el</div></div></div>
+    <div class="rw"><div class="rwl">Kazanan</div><div class="rwn">${esc(R[0].name)}</div><div class="rws">${R[0].score} puan</div></div>
+    <div class="rc"><div class="rct">Sıralama</div>
+      ${R.map((r,i)=>`<div class="rr"><span class="md" style="background:${medal[Math.min(i,3)]}">${i+1}</span><span class="rn">${esc(r.name)}${i===R.length-1&&R.length>1?' <em>kaybeden</em>':''}</span>
+        <span class="rb"><i style="width:${Math.max(4,Math.round(Math.abs(r.score)/max*100))}%;background:${r.score<0?'#1d8a4e':i===0?'#f5c400':['#d22b2b','#1f5fc4','#1b1f1d','#b07f00'][i%4]}"></i></span><b class="rv">${r.score}</b></div>`).join('')}
+    </div>
+    ${T?`<div class="rc"><div class="rct">El el puanlar</div><table style="font-size:${fs}px"><thead><tr><th>El</th>${T.names.map(n=>`<th>${esc(n)}</th>`).join('')}</tr></thead>
+      <tbody>${T.d.map((r,j)=>`<tr><td>${j+1}</td>${r.map(v=>`<td class="${v<0?'ng':v>0?'ps':''}">${v>0?'+'+v:v}</td>`).join('')}</tr>`).join('')}</tbody>
+      <tfoot><tr><td>Toplam</td>${tot.map(v=>`<td>${v}</td>`).join('')}</tr></tfoot></table></div>`:''}
+    <div class="rf">YazBoz-Kiçiköy · ${lowWins?'En düşük puan kazanır':'En yüksek puan kazanır'} · m.dever@copyright</div>`;
+    document.body.appendChild(box);
+    await Promise.all([...box.querySelectorAll('img')].map(im=>im.complete?0:new Promise(r=>{im.onload=im.onerror=r})));
+    try{await document.fonts.ready}catch(e){}
+    const cv=await html2canvas(box,{scale:2,backgroundColor:'#0b4a3a',useCORS:true});
+    box.remove();
+    const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'}),W=595.28,H=841.89;
+    doc.setFillColor(11,74,58);doc.rect(0,0,W,H,'F');
+    let w=W,h=cv.height*W/cv.width;if(h>H){h=H;w=cv.width*H/cv.height}
+    doc.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',(W-w)/2,(H-h)/2,w,h);
+    const d=new Date(g.at),name=`YazBoz-Kicikoy-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.pdf`;
+    let shared=false;
+    try{const f=new File([doc.output('blob')],name,{type:'application/pdf'});
+      if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'YazBoz-Kiçiköy oyun raporu'});shared=true}}
+    catch(e){if(e&&e.name==='AbortError')shared=true}
+    if(!shared)doc.save(name);
+    toast.classList.add('hide');
+  }catch(e){console.log(e);toast.classList.add('hide');note('PDF hazırlanamadı. İnternet bağlantını kontrol edip geçmiş oyunlardan "PDF rapor" ile tekrar dene.')}
+}
 function renderHistory(){
   $('newBtn').classList.add('hide');$('title').textContent='Geçmiş oyunlar';$('app').oninput=null;
   const H=S.history;
@@ -192,9 +257,10 @@ function renderHistory(){
       <div class="row"><b class="grow">${esc(TNAME[g.type]||g.type)}${g.teams?' (eşli)':''}</b><span class="mute">${esc(fmtDate(g.at))}</span></div>
       <div class="mute" style="margin:2px 0 8px">${g.hands} el oynandı</div>
       <table><tbody>${g.rows.map((r,i)=>`<tr><td>${i+1}. ${esc(r.name)}${i===0?' 🏆':''}</td><td><b>${r.score}</b></td></tr>`).join('')}</tbody></table>
-      ${keeper?`<div style="text-align:right;margin-top:8px"><button class="ghost" data-hdel="${k}" style="min-height:36px">Sil</button></div>`:''}
+      <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="ghost" data-pdf="${k}" style="min-height:36px">PDF rapor</button>${keeper?`<button class="ghost" data-hdel="${k}" style="min-height:36px">Sil</button>`:''}</div>
     </div>`).join(''):'<div class="card mute">Henüz bitirilmiş bir oyun yok. Bir oyunu "Oyunu bitir" ile bitirdiğinde burada tarihiyle görünür.</div>'}
   </div>`;
+  document.querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>makeReport(S.history[+b.dataset.pdf]));
   if(!keeper){$('skorBtn').onclick=()=>{viewHist=false;render()};return}
   if($('resumeBtn'))$('resumeBtn').onclick=()=>{S.screen='game';save();render()};
   $('backBtn').onclick=()=>{const go=()=>{S.hands=[];S.draft=null;S.screen='setup';save();render()};S.hands.length?ask('Devam eden oyun silinip yeni oyun başlatılsın mı?',go):go()};
